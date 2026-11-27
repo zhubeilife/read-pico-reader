@@ -154,6 +154,7 @@ static struct {bool pending;} s_reader_tap;
 static char s_path[16]="book";
 static int64_t s_stats_last_ms;
 static int lock_saves,lock_flushes,lock_cover_cancels,lock_stats_pauses;
+static void reader_image_prep_cancel(void){}
 static void reader_indent_hold_cancel(void){}
 static void shelf_category_remember(app_ctx_t *ctx){(void)ctx;}
 static void book_weread_cover_cancel(void){++lock_cover_cancels;}
