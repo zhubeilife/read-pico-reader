@@ -226,6 +226,8 @@ static EpdRect body_rect(void) { return (EpdRect){0, 0, 100, 100}; }
 static void ui_text_set_system_scale(bool s) { (void)s; }
 static void ui_clear_page(uint8_t *fb) { memset(fb, 0xff, FB); }
 static unsigned s_back_turns;
+static size_t s_part_base;
+static bool s_part_more;
 static const reader_image_t *reader_zoom_image(void) { static reader_image_t zoom; return test_zoom_on ? &zoom : NULL; }
 // 现画整页正文：与 draw_slice 逐行拼出的结果相同（真实布局层一致性见 layout 测试）。
 // Full-page body draw; identical to the row-by-row draw_slice result (real layout parity is the layout test).
@@ -486,7 +488,7 @@ def run_layout_parity(temp: Path):
 def run_app_state(temp: Path):
     unit = APP_UNIT
     names = ('reset_prefetch', 'invalidate_prep', 'reader_keep_free', 'reader_prefetch_step',
-             'reader_prefetch_resume', 'reader_prefetch_target', 'release_image_headroom',
+             'reader_prefetch_resume', 'reader_back_chapter_trend', 'reader_prefetch_target', 'release_image_headroom',
              'prepare_inline_image', 'paint_reading', 'draw_reader')
     # 前向声明：这些函数在源码里互相引用。/ Forward declarations for the mutual references.
     unit += 'static void reset_prefetch(void);\nstatic void invalidate_prep(void);\nstatic void release_image_headroom(void);\n' \
