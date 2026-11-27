@@ -200,6 +200,7 @@ static enum EpdDrawError update_display_water_turn(void *hl, EpdRect a, int dir)
 static enum EpdDrawError update_display_fast_page(void *hl) { (void)hl; assert(false); return EPD_DRAW_SUCCESS; }
 static enum EpdDrawError display_dc_recover_light(void *hl) { (void)hl; ++test_dc_calls; return EPD_DRAW_SUCCESS; }
 static bool present_reader_metadata(app_ctx_t *ctx) { (void)ctx; ++test_footer_commits; s_reader_footer_pending = false; return true; }
+static void reader_image_prep_cancel(void) {}
 '''
 
 unit += '\n'.join(line for line in (ROOT / 'main/ui/ui_reader_layout.h').read_text().splitlines()

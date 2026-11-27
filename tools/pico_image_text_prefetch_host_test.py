@@ -226,6 +226,7 @@ static EpdRect body_rect(void) { return (EpdRect){0, 0, 100, 100}; }
 static void ui_text_set_system_scale(bool s) { (void)s; }
 static void ui_clear_page(uint8_t *fb) { memset(fb, 0xff, FB); }
 static unsigned s_back_turns;
+static bool s_rapid_turn_pending, s_rapid_settle_due, s_rapid_cleanup_due, s_rapid_settle_pending;
 static size_t s_part_base;
 static bool s_part_more;
 static const reader_image_t *reader_zoom_image(void) { static reader_image_t zoom; return test_zoom_on ? &zoom : NULL; }
