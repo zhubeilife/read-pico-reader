@@ -1110,6 +1110,7 @@ static const ui_locale_pair_t s_pairs[] = {
     {"连接电脑，把图书放入 books 文件夹","Connect a computer and copy books to books"},
     {"连接网络，传入书籍和完整字体","Connect for books and complete fonts"},
     {"连接阅读器热点，无需路由器","Join the reader's hotspot without a router"},
+    {"连续快翻","Rapid turn"},
     {"连续输入拼音，选择词语","Type pinyin and choose a word"},
     {"退出此页后，WiFi 仍保持连接。","Wi-Fi stays connected after leaving this page."},
     {"退格","Backspace"},
