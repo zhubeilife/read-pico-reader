@@ -1,3 +1,8 @@
+## 文件管理（未发布 / Unreleased）
+
+- Pico 和 S31 的文件页先显示界面，后台读取目录、搜索和统计。离页取消未完成的读卡请求，避免大容量 TF 卡的统计拖住底栏切换。
+- Files on Pico and S31 renders before reading directories, searching or counting in the background. Leaving the page cancels pending reads so card accounting cannot hold up a tab change.
+
 ## Pico 阅读器（未发布 / Unreleased）
 
 - 阅读 EPUB 文字页时，Pico 在空闲时提前解码下一页的插图。翻页时可以直接使用已经备好的灰度图，渐进式 JPEG 和内存不足时仍按需解码。

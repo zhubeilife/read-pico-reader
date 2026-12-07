@@ -32,6 +32,7 @@ python3 tools/book_ui_host_test.py
 python3 tools/shelf_pager_host_test.py
 python3 tools/epub_metadata_cache_host_test.py
 python3 tools/file_browser_names_host_test.py
+python3 tools/metalio_root_entry_host_test.py
 python3 tools/reader_fullscreen_host_test.py
 python3 tools/reader_overlay_host_test.py
 python3 tools/reader_immersive_space_host_test.py

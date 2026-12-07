@@ -44,6 +44,8 @@ esp_err_t read_pico_sd_get_info(read_pico_sd_info_t* info);
 esp_err_t read_pico_sd_refresh_space(void);
 /// 异步只读统计；保持已挂载快照，完成后get_info返回更新结果。/ Read-only background accounting; get_info remains mounted and later exposes the result.
 esp_err_t read_pico_sd_start_space_refresh(void);
+/// Ask the background scan to release the volume without waiting or discarding valid cached space.
+void read_pico_sd_cancel_space_refresh(void);
 /// 主循环定期调用；后台只读检查总线，USB独占期间不可调用。
 /// Poll from the UI loop for background read-only bus checks; never poll during USB ownership.
 void read_pico_sd_poll_health(void);

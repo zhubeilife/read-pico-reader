@@ -3,15 +3,12 @@
 """Execute file scanning/open/copy with real long UTF-8 names, independently of UI label length."""
 from pathlib import Path
 import json
-import re
 import subprocess
 import tempfile
 from home_cover_cache_host_test import function
 
 ROOT = Path(__file__).resolve().parents[1]
 source = ROOT / 'main/apps/app_files.c'
-text = source.read_text()
-item_type = re.search(r'typedef struct \{[^{}]*\} file_item_t;', text).group()
 unit = r'''
 #include <assert.h>
 #include "read_pico_search.h"
@@ -39,23 +36,18 @@ static int s_book_move_error;
 static char mock_last_path[288];
 static bool book_progress_last_path(char *out,size_t cap){snprintf(out,cap,"%s",mock_last_path);return mock_last_path[0]!=0;}
 static esp_err_t book_progress_set_last_path(const char *path){snprintf(mock_last_path,sizeof(mock_last_path),"%s",path);return ESP_OK;}
-#define FILE_MAX 96
+#include "file_browser_load.h"
 enum {FILE_VIEW_LIST,FILE_VIEW_MOVE};
-'''+item_type+r'''
 static file_item_t *s_files,s_selected;
-static int s_count,s_page,s_view,s_counts[3],s_file_sort;
+static int s_count,s_view,s_counts[3],s_file_sort;
 static bool s_file_desc;
 static char s_file_query[65];
 static unsigned recursive_starts;
-static void file_search_start(void){++recursive_starts;}
-static void file_search_stop(void){}
-static void file_selection_restore(void){}
 static char s_message[96],s_dir[288],root[80],opened[288],copied_to[288];
 static read_pico_sd_info_t s_sd;
 static bool card=true,alloc_ok=true,migration_ok=true;
 static unsigned changed,book_opens,image_opens,font_opens,haptics;
 static bool files_alloc(void){if(!alloc_ok)return false;if(!s_files)s_files=calloc(FILE_MAX,sizeof(*s_files));return s_files!=NULL;}
-static const char *folder_root(int folder){(void)folder;return root;}
 static void read_pico_sd_get_info(read_pico_sd_info_t *info){info->mounted=card;info->free_bytes=1024*1024;}
 static void book_store_notify_changed(void){++changed;}
 static void check_payload(const char *path){FILE *f=fopen(path,"rb");assert(f);char b[8]={0};assert(fread(b,1,7,f)==7&&!strcmp(b,"payload"));assert(!fclose(f));}
@@ -78,9 +70,20 @@ static int file_tree_copy(const char *from,const char *to,uint64_t free_bytes){
 }
 '''
 for name in ['file_item_name', 'copy_utf8', 'sibling_path', 'copy_selected_item', 'move_selected',
-             'supported', 'compare_files', 'scan_folder', 'open_selected']:
+             'compare_files', 'open_selected']:
     unit += function(name, source)+'\n'
 unit += r'''
+static void scan_folder(int folder) {
+ s_count=0;s_message[0]=0;read_pico_sd_get_info(&s_sd);
+ if(!s_sd.mounted){strcpy(s_message,"TF card not mounted");return;}
+ assert(files_alloc());
+ file_load_request_t request={.kind=FILE_LOAD_FOLDER,.folder=folder,.directories_only=s_view==FILE_VIEW_MOVE};
+ strcpy(request.root,root);
+ if(s_file_query[0]&&!request.directories_only){request.kind=FILE_LOAD_SEARCH;strcpy(request.query,s_file_query);++recursive_starts;}
+ file_load_t *load=file_load_start(&request);assert(load&&atomic_load(&load->done)&&!load->open_failed);
+ s_count=atomic_load(&load->available);memcpy(s_files,load->items,(size_t)s_count*sizeof(*s_files));
+ qsort(s_files,s_count,sizeof(*s_files),compare_files);file_load_release(load);
+}
 static void name_repeat(char *out,const char *glyph,unsigned n,const char *tail){
  out[0]=0;for(unsigned i=0;i<n;++i)strcat(out,glyph);strcat(out,tail);
 }
@@ -148,5 +151,6 @@ with tempfile.TemporaryDirectory(prefix='file-browser-names-') as folder:
         output = work/f'board-{board}'
         subprocess.run(['cc', '-std=gnu11', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', f'-DKIIKO_BOARD_METALIO47={board}',
+                        '-I'+str(ROOT/'main/apps'),str(ROOT/'main/apps/file_browser_load.c'),str(ROOT/'main/apps/file_search.c'),
                         '-I'+str(ROOT/'components/read_pico_search/include'),str(ROOT/'components/read_pico_search/read_pico_search.c'), str(work/'test.c'), '-o', str(output)], check=True)
         subprocess.run([str(output)], check=True)
