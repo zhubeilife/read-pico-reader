@@ -15,9 +15,9 @@ unit=r'''
 #include <string.h>
 enum {APP_REDRAW_NONE,APP_REDRAW_PAGE,UI_GESTURE_TAP,UI_GESTURE_LONG_PRESS,FILE_VIEW_LIST,FILE_VIEW_MOVE,FILE_VIEW_DIR_OPTIONS};
 #define UI_FILES_ROWS 7
-static int s_view=FILE_VIEW_DIR_OPTIONS,s_counts[3],book_saves,font_saves,changed,scans;
+static int s_view=FILE_VIEW_DIR_OPTIONS,book_saves,font_saves,changed,scans;
 static char s_dir[288]="/sdcard/books",s_message[96],book_path[288],font_path[288];
-static bool save_ok=true,s_file_grid;
+static bool save_ok=true,s_file_grid,s_counts_dirty;
 typedef struct{int type,x0,y0;}ui_gesture_event_t;
 typedef struct{int x,y,width,height;}EpdRect;
 static bool ui_rect_hit(EpdRect r,int x,int y){return x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;}
@@ -25,7 +25,6 @@ static bool app_settings_set_books_dir(const char *p){++book_saves;if(save_ok)sn
 static bool app_settings_set_fonts_dir(const char *p){++font_saves;if(save_ok)snprintf(font_path,sizeof(font_path),"%s",p);return save_ok;}
 static void book_store_notify_changed(void){++changed;}
 static void ttf_font_scan(void){++scans;}
-static int count_root(int n){return n==0?13:7;}
 '''
 unit+=function('file_action_rect',path)+'\n'+function('visible_rows',path)+'\n'
 unit+='static int tap(int type,int x,int y){ui_gesture_event_t event={type,x,y};const ui_gesture_event_t *ev=&event;\n'+source[start:end]+'return APP_REDRAW_NONE;}\n'
@@ -42,7 +41,7 @@ int main(void){
  assert(!strcmp(book_path,s_dir)&&strstr(s_message,"已设为书籍目录"));
  s_view=FILE_VIEW_DIR_OPTIONS;
  assert(tap(UI_GESTURE_TAP,623,665)==APP_REDRAW_PAGE&&font_saves==1&&scans==1&&!strcmp(font_path,s_dir));
- assert(s_counts[0]==13&&s_counts[2]==7);
+ assert(s_counts_dirty);
  int saves=book_saves+font_saves;
  s_view=FILE_VIEW_DIR_OPTIONS;assert(tap(UI_GESTURE_TAP,100,700)==APP_REDRAW_PAGE&&s_view==FILE_VIEW_LIST&&saves==book_saves+font_saves);
  snprintf(s_dir,sizeof(s_dir),"/sdcard");s_view=FILE_VIEW_DIR_OPTIONS;

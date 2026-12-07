@@ -34,6 +34,9 @@
 #include "sdmmc_cmd.h"
 #include "ff.h"
 #include "diskio_sdmmc.h"
+#ifdef ESP_PLATFORM
+#include "read_pico_sd_cancel.h"
+#endif
 #include "esp_attr.h"
 #include "esp_system.h"
 
@@ -646,39 +649,82 @@ static bool begin_operation(void) {
     return ready;
 }
 
-static bool begin_space_refresh(void) {
+static bool space_background, space_cancelled;
+void read_pico_sd_cancel_space_refresh(void) {
     portENTER_CRITICAL(&state_lock);
-    bool ready=probe_state!=1&&!space_busy&&!health_busy&&cached_info.mounted&&!media_invalidated;
-    if(ready)space_busy=true;
+    if (space_background) space_cancelled = true;
+    portEXIT_CRITICAL(&state_lock);
+}
+
+static bool begin_space_refresh(bool background) {
+    portENTER_CRITICAL(&state_lock);
+    bool ready = probe_state != 1 && !space_busy && !health_busy && cached_info.mounted && !media_invalidated;
+    if (ready) {
+        space_busy = true;
+        space_background = background;
+        space_cancelled = false;
+    }
     portEXIT_CRITICAL(&state_lock);
     return ready;
 }
+
+static bool space_refresh_cancelled(void *context) {
+    (void)context;
+    portENTER_CRITICAL(&state_lock);
+    const bool cancelled = space_cancelled;
+    portEXIT_CRITICAL(&state_lock);
+    return cancelled;
+}
+
+static void end_space_refresh(void) {
+    portENTER_CRITICAL(&state_lock);
+    space_busy = space_background = space_cancelled = false;
+    portEXIT_CRITICAL(&state_lock);
+}
+
 static esp_err_t finish_space_refresh(void) {
     read_pico_sd_info_t info;
-    esp_err_t err=read_pico_sd_get_info(&info);
-    if(err==ESP_OK&&info.mounted){err=fill_space(&info);publish_info(&info);}
-    portENTER_CRITICAL(&state_lock);space_busy=false;portEXIT_CRITICAL(&state_lock);
+    esp_err_t err = ESP_ERR_NOT_FINISHED;
+    if (!space_refresh_cancelled(NULL)) {
+        err = read_pico_sd_get_info(&info);
+        if (err == ESP_OK && info.mounted) {
+            err = fill_space(&info);
+            if (!space_refresh_cancelled(NULL)) publish_info(&info);
+        }
+    }
     return err;
 }
+
 esp_err_t read_pico_sd_refresh_space(void) {
     read_pico_sd_info_t info;
-    esp_err_t err=read_pico_sd_get_info(&info);
-    if(err!=ESP_OK||!info.mounted)return err!=ESP_OK?err:ESP_ERR_INVALID_STATE;
-    if(!begin_space_refresh())return ESP_ERR_NOT_FINISHED;
-    return finish_space_refresh();
+    esp_err_t err = read_pico_sd_get_info(&info);
+    if (err != ESP_OK || !info.mounted) return err != ESP_OK ? err : ESP_ERR_INVALID_STATE;
+    if (!begin_space_refresh(false)) return ESP_ERR_NOT_FINISHED;
+    err = finish_space_refresh();
+    end_space_refresh();
+    return err;
 }
+
 static void space_task(void *arg) {
-    (void)arg;(void)finish_space_refresh();vTaskDelete(NULL);
+    (void)arg;
+#ifdef ESP_PLATFORM
+    read_pico_sd_cancelable_begin(space_refresh_cancelled, NULL);
+#endif
+    (void)finish_space_refresh();
+#ifdef ESP_PLATFORM
+    read_pico_sd_cancelable_end();
+#endif
+    end_space_refresh();
+    vTaskDelete(NULL);
 }
+
 esp_err_t read_pico_sd_start_space_refresh(void) {
     read_pico_sd_info_t info;
-    esp_err_t err=read_pico_sd_get_info(&info);
-    if(err!=ESP_OK||!info.mounted)return err!=ESP_OK?err:ESP_ERR_INVALID_STATE;
-    if(!begin_space_refresh())return ESP_ERR_NOT_FINISHED;
-    // 与挂载忙状态分离，统计期间仍报告已挂载；重挂/USB交接须等统计释放卡。
-    // Accounting never masquerades as an unmounted card; remount/USB handoff wait for this owner.
-    if(xTaskCreate(space_task,"sd_space",4096,NULL,2,NULL)!=pdPASS){
-        portENTER_CRITICAL(&state_lock);space_busy=false;portEXIT_CRITICAL(&state_lock);
+    esp_err_t err = read_pico_sd_get_info(&info);
+    if (err != ESP_OK || !info.mounted) return err != ESP_OK ? err : ESP_ERR_INVALID_STATE;
+    if (!begin_space_refresh(true)) return ESP_ERR_NOT_FINISHED;
+    if (xTaskCreate(space_task, "sd_space", 4096, NULL, 2, NULL) != pdPASS) {
+        end_space_refresh();
         return ESP_ERR_NO_MEM;
     }
     return ESP_ERR_NOT_FINISHED;

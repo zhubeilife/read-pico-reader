@@ -34,26 +34,26 @@ esp_err_t nvs_open(const char *ns,int mode,nvs_handle_t *handle){(void)ns;(void)
 void nvs_close(nvs_handle_t handle){(void)handle;}
 esp_err_t nvs_get_blob(nvs_handle_t handle,const char *key,void *data,size_t *size){(void)handle;(void)key;(void)data;(void)size;return ESP_ERR_NVS_NOT_FOUND;}
 
-#define FILE_MAX 96
-#define FILE_VIEW_MOVE 2
-#define FILE_VIEW_LIST 1
-typedef struct {char path[288];off_t size;int64_t modified;bool is_dir,selected;}file_item_t;
+#include "file_browser_load.h"
 static file_item_t s_files[FILE_MAX],s_selected;
-static int s_count,s_page,s_view=FILE_VIEW_LIST,s_counts[3],s_file_sort;
+static int s_count,s_file_sort;
 static bool s_file_desc;
-static char s_file_query[65];
-static void file_search_start(void){assert(!s_file_query[0]);}
-static void file_search_stop(void){}
-static void file_selection_restore(void){}
-static char s_message[128],test_root[288];
+static char test_root[288];
 static struct{bool mounted;uint64_t free_bytes;}s_sd;
-static bool files_alloc(void){return true;}
-static const char *folder_root(int n){(void)n;return test_root;}
 static void read_pico_sd_get_info(void*p){(void)p;s_sd.mounted=true;s_sd.free_bytes=1024*1024;}
 static void book_store_notify_changed(void){}
 '''
-for name in ['file_item_name','copy_utf8','is_book_path','file_display_name','sibling_path','copy_selected_item','supported','compare_files','scan_folder']:
+for name in ['file_item_name','copy_utf8','is_book_path','file_display_name','sibling_path','copy_selected_item','compare_files']:
     unit+=function(name,s)+'\n'
+
+unit += function('supported', root/'main/apps/file_browser_load.c') + r'''
+static void scan_folder(int folder) {
+ file_load_request_t request={.kind=FILE_LOAD_FOLDER,.folder=folder};strcpy(request.root,test_root);
+ file_load_t *load=file_load_start(&request);assert(load&&atomic_load(&load->done)&&!load->open_failed);
+ s_count=atomic_load(&load->available);memcpy(s_files,load->items,(size_t)s_count*sizeof(*s_files));
+ qsort(s_files,s_count,sizeof(*s_files),compare_files);file_load_release(load);
+}
+'''
 
 book=root/'main/apps/app_book.c'
 text=book.read_text()
@@ -167,7 +167,7 @@ with tempfile.TemporaryDirectory() as folder:
     (Path(folder)/'esp_err.h').write_text((root/'tools/book_storage_stubs/esp_err.h').read_text()+'\n#define ESP_ERR_NOT_SUPPORTED 7\n#define ESP_ERR_NOT_FOUND 8\n#define ESP_ERR_NO_MEM 9\n')
     (Path(folder)/'nvs.h').write_text((root/'tools/book_storage_stubs/nvs.h').read_text())
     gc=['-Wl,-dead_strip']if sys.platform=='darwin'else['-Wl,--gc-sections']
-    subprocess.run(['cc','-std=gnu11','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-ffunction-sections','-fdata-sections',*gc,'-I'+folder,'-Imain/book','-Imain/apps','-Itools/book_storage_stubs','-Itools/file_tree_stubs',str(c),'main/book/book_title.c','main/apps/file_tree.c','-Icomponents/read_pico_search/include','components/read_pico_search/read_pico_search.c','-o',str(b)],cwd=root,check=True)
+    subprocess.run(['cc','-std=gnu11','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-ffunction-sections','-fdata-sections',*gc,'-I'+folder,'-Imain/book','-Imain/apps','-Itools/book_storage_stubs','-Itools/file_tree_stubs',str(c),'main/book/book_title.c','main/apps/file_tree.c','main/apps/file_browser_load.c','main/apps/file_search.c','-Icomponents/read_pico_search/include','components/read_pico_search/read_pico_search.c','-o',str(b)],cwd=root,check=True)
     subprocess.run([str(b)],check=True)
     subprocess.run(['cc','-std=c11','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-ffunction-sections','-fdata-sections',*gc,'-Imain/book','-Itools/book_storage_stubs','tools/book_name_host_test.c','main/book/book_title.c','-o',str(b)],cwd=root,check=True)
     subprocess.run([str(b)],check=True)

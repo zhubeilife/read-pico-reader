@@ -110,6 +110,8 @@ ble_pt_action_t ble_pt_action_for_frame(const ble_pt_frame_t*f){return BLE_PT_AC
 void display_main_transition_gray_bands(const EpdRect*b,unsigned count){}
 enum EpdDrawError display_panel_repair(EpdiyHighlevelState*h){return 0;}
 int read_pico_sd_refresh_space(void){return 0;}
+int read_pico_sd_start_space_refresh(void){return 0;}
+void read_pico_sd_cancel_space_refresh(void){}
 void rp_boot_mark(const char*n){}
 const EpdWaveform *display_main_bw_waveform(void){return &E0470_WAVEFORM;}
 const EpdWaveform *display_main_gray_waveform(void){return &E0470_WAVEFORM;}

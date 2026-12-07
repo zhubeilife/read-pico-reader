@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: LicenseRef-Kiikoread-Personal-Study-1.0
 """中文：真实批量调度配合临时文件系统，只替换平台边界。/ English: Real batch scheduling and a temporary filesystem, with platform boundaries replaced."""
 from pathlib import Path
-import re, subprocess, tempfile
+import subprocess, tempfile
 from home_cover_cache_host_test import function
 root=Path(__file__).resolve().parents[1]
 source=root/'main/apps/app_files.c'
-item=re.search(r'typedef struct \{[^{}]*\} file_item_t;',source.read_text())[0]
 unit=r'''
 #include <assert.h>
 #include "read_pico_search.h"
@@ -20,7 +19,7 @@ unit=r'''
 #include <sys/stat.h>
 #include <unistd.h>
 #include "file_tree.h"
-#define FILE_MAX 96
+#include "file_browser_load.h"
 #define UI_PAGER_NONE -1
 #define MALLOC_CAP_SPIRAM 1
 #define MALLOC_CAP_8BIT 2
@@ -29,7 +28,6 @@ typedef struct {int unused;} app_ctx_t;
 typedef enum {APP_REDRAW_NONE,APP_REDRAW_PAGE} app_redraw_t;
 typedef struct {bool mounted;} read_pico_sd_info_t;
 enum {FILE_VIEW_LIST,FILE_VIEW_MOVE};
-'''+item+r'''
 static file_item_t *s_files,*s_batch;
 static unsigned s_batch_count,s_batch_index,s_batch_ok,s_batch_failed;
 static bool s_file_selecting,s_batch_running,s_batch_move,s_scan_pending;
@@ -46,8 +44,7 @@ static void *heap_caps_calloc(size_t n,size_t size,int caps){assert(caps==3);ret
 static bool book_cover_jobs_quiesce(unsigned timeout){assert(timeout==2000);return quiescent;}
 static bool ui_avatar_quiesce(unsigned timeout){assert(timeout==2000);return quiescent;}
 static void read_pico_sd_get_info(read_pico_sd_info_t *out){out->mounted=mounted;}
-static unsigned book_count_invalidations;
-static void file_book_count_invalidate(void){++book_count_invalidations;}
+static void read_pico_sd_cancel_space_refresh(void){}
 static void book_store_notify_changed(void){++notifications;}
 static void repair_deleted_directories(void){assert(mounted);++repairs;}
 static bool moved_settings_fit(const char *a,const char *b){assert(a&&b);return true;}

@@ -22,7 +22,7 @@ static int clock_history[64], delays;
 static uint64_t test_total=1024*512,test_free=768*512;
 static esp_err_t test_info_error=ESP_OK;
 static unsigned space_calls, invalidations;
-static bool fat_locked,defer_space,fail_space_task;
+static bool fat_locked,defer_space,fail_space_task,cancel_during_space_read;
 static void (*queued_space)(void*), (*queued_health)(void*), (*queued_recovery)(void*);
 static bool defer_health, defer_recovery, fail_health_task, fail_recovery_task, verify_io_first;
 static unsigned status_calls, detect_calls;
@@ -104,6 +104,10 @@ esp_err_t esp_vfs_fat_info(const char* path, uint64_t* total, uint64_t* free_byt
     (void)path;
     ++space_calls;
     assert(!fat_locked);
+    if (cancel_during_space_read) {
+        read_pico_sd_cancel_space_refresh();
+        return ESP_FAIL;
+    }
     // 模拟真实 f_getfree：作废 FSInfo 后扫描，后续直接复用随写入变化的计数。
     // Like f_getfree, unknown FSInfo scans once; later counts follow allocation changes.
     if (test_fat.free_clst==UINT32_MAX) test_fat.free_clst=123;
@@ -200,6 +204,10 @@ int main(void) {
     fail_space_task=true;assert(read_pico_sd_start_space_refresh()==ESP_ERR_NO_MEM);
     assert(read_pico_sd_get_info(&info)==ESP_OK&&info.mounted&&info.space_valid);
     fail_space_task=false;
+    cancel_during_space_read=true;
+    assert(read_pico_sd_start_space_refresh()==ESP_ERR_NOT_FINISHED);
+    assert(read_pico_sd_get_info(&info)==ESP_OK && info.space_valid && info.free_bytes==test_free);
+    cancel_during_space_read=false;
     assert(info.filesystem_bytes==test_total && info.free_bytes==test_free);
     assert(invalidations>0);
     // 多分区卡只统计挂载分区；256GiB卡不能截断，挂载状态与统计错误独立。

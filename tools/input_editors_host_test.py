@@ -66,7 +66,7 @@ static void ui_keyboard_begin(ui_text_edit_t *edit,bool ascii){assert(!ascii);te
 for path, name, buffer, lifecycle in scenes:
     file_types = ''
     if path == 'main/apps/app_files.c':
-        file_types = re.search(r'typedef struct \{[^{{}}]*\} file_item_t;', (root/path).read_text()).group()
+        file_types = re.search(r'typedef struct \{[^{{}}]*\} file_item_t;', (root/'main/apps/file_browser_load.h').read_text()).group()
         file_types += '\nstatic file_item_t s_selected;\n'+function(path, 'file_item_name')+'\n'
     unit=common+'\n'+file_types+function(path,name)+'\nint main(void){'+lifecycle+f'''
         assert(test_bound==&s_editor_input&&s_editor_input.text=={buffer});

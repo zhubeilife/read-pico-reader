@@ -5,7 +5,7 @@ set(read_pico_requires metalio_hw epdiy e0470_epaper_waveform sc7a20h cst836u re
 
 kiiko_board_sources(kiiko_selected_sources "${CMAKE_CURRENT_LIST_DIR}" "read_pico_init.c" "read_pico_board.c" "read_pico_epd_timing.c" "metalio_haptic.c" "read_pico_sd.c" "read_pico_sd_access.c" "read_pico_crashlog.c")
 idf_component_register(
-    SRCS ${kiiko_selected_sources}
+    SRCS ${kiiko_selected_sources} "read_pico_sd_cancel.c"
     INCLUDE_DIRS "include"
     REQUIRES ${read_pico_requires}
     PRIV_REQUIRES bootloader_support spi_flash freertos esp_timer esp_mm
@@ -25,7 +25,7 @@ set(read_pico_requires epdiy e0470_epaper_waveform sc7a20h cst836u read_pico_pmu
 
 kiiko_board_sources(kiiko_selected_sources "${CMAKE_CURRENT_LIST_DIR}" "read_pico_init.c" "read_pico_board.c" "read_pico_epd_timing.c" "read_pico_buzzer.c" "buzzer_score.c" "buzzer_duty_map.c" "buzzer_1bit.c" "read_pico_sd.c" "read_pico_flash_hpm.c" "read_pico_crashlog.c")
 idf_component_register(
-    SRCS ${kiiko_selected_sources}
+    SRCS ${kiiko_selected_sources} "read_pico_sd_cancel.c"
     INCLUDE_DIRS "include"
     REQUIRES ${read_pico_requires}
     PRIV_REQUIRES bootloader_support spi_flash freertos esp_timer
@@ -35,3 +35,6 @@ idf_component_register(
 )
 
 endif()
+
+# Let the background free-space scan release the FatFs volume on a tab change.
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ff_disk_read")
